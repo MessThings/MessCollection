@@ -1,0 +1,70 @@
+plugins {
+    id 'java-gradle-plugin'
+    id 'maven-publish'
+}
+
+group = 'com.messthings.gradle'
+version = '1.0.0'
+
+repositories { mavenCentral() }
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+dependencies {
+    implementation 'com.google.code.gson:gson:2.13.2'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+gradlePlugin {
+    plugins {
+        messCollection {
+            id = 'com.messthings.messcollection'
+            implementationClass = 'com.messthings.messcollection.MessCollectionPlugin'
+            displayName = 'MessCollection for GTNH'
+            description = 'Resolve GTNH dependencies from a pinned version table or DreamAssemblerXXL manifest.'
+        }
+        messCollectionSettings {
+            id = 'com.messthings.messcollection.settings'
+            implementationClass = 'com.messthings.messcollection.CatalogPlugin'
+            displayName = 'MessCollection GTNH catalogs'
+            description = 'Create Gradle version catalogs from explicit GTNH artifact mappings.'
+        }
+    }
+}
+
+tasks.validatePlugins {
+    enableStricterValidation = true
+}
+
+publishing {
+    repositories {
+        maven {
+            name = 'localBuild'
+            url = layout.buildDirectory.dir('maven')
+        }
+    }
+}
+
+tasks.withType(Jar).configureEach {
+    from(['NOTICE.md', 'licenses/elytra-conventions.txt']) { into 'META-INF' }
+}
+
+tasks.register('pluginBundle', Zip) {
+    group = 'distribution'
+    description = 'Bundle the file-based plugin repository and setup instructions.'
+    dependsOn 'publishAllPublicationsToLocalBuildRepository'
+    from(layout.buildDirectory.dir('maven')) { into 'maven' }
+    from 'README.md', 'NOTICE.md'
+    from('licenses') { into 'licenses' }
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    archiveFileName = "MessCollection-${project.version}-repository.zip"
+}
