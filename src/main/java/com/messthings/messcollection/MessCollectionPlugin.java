@@ -23,7 +23,7 @@ public final class MessCollectionPlugin implements Plugin<Project> {
 
         var update = project.getTasks().register("updateGtnhLock", UpdateGtnhLock.class, task -> {
             task.setGroup("GTNH");
-            task.setDescription("Export a validated GTNH manifest to gradle/gtnh/<version>.properties");
+            task.setDescription("Export a validated GTNH manifest to build/messcollection/<version>.properties");
             task.getRootDirectory().set(root.toFile());
             task.getBaseUrl().set(url);
             task.getOffline().set(offline);

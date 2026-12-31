@@ -36,11 +36,32 @@ public class ManifestStoreTest {
         String url = "http://127.0.0.1:" + server.getAddress().getPort();
         online = new ManifestStore(root, "2.9.0", url, false);
         offline = new ManifestStore(root, "2.9.0", url, true);
-        lock = root.resolve("gradle/gtnh/2.9.0.properties");
-        cache = root.resolve(".gradle/messcollection/2.9.0.json");
+        lock = root.resolve("build/messcollection/2.9.0.properties");
+        cache = root.resolve("build/messcollection/2.9.0.json");
     }
 
     @After public void stop() { server.stop(0); }
+
+    @Test public void refreshAfterCleanIgnoresLegacyPaths() throws IOException {
+        Path root = temp.getRoot().toPath();
+        Path oldLock = root.resolve("gradle/gtnh/2.9.0.properties");
+        Path oldCache = root.resolve(".gradle/messcollection/2.9.0.json");
+        Files.createDirectories(oldLock.getParent());
+        Files.createDirectories(oldCache.getParent());
+        Files.writeString(oldLock, "gt5-unofficial=old\n");
+        Files.writeString(oldCache, reply.replace("5.09.54.265", "old"));
+        online.updateLock();
+        Files.delete(lock);
+        Files.delete(cache);
+        Files.delete(cache.getParent());
+        assertThrows(GradleException.class, () -> offline.resolve(false));
+        assertEquals("5.09.54.265", online.resolve(false).require("GT5-Unofficial", "2.9.0"));
+        assertEquals(2, hits.get());
+        assertTrue(Files.exists(cache));
+        assertFalse(Files.exists(lock));
+        assertEquals("gt5-unofficial=old\n", Files.readString(oldLock));
+        assertEquals(reply.replace("5.09.54.265", "old"), Files.readString(oldCache));
+    }
 
     @Test public void fetchOnceAndPinOffline() throws IOException {
         assertEquals("5.09.54.265", online.resolve(false).require("GT5-Unofficial", "2.9.0"));

@@ -1,6 +1,6 @@
 # MessCollection
 
-为 GTNH 附属模组管理依赖版本的 Gradle 插件。默认从 [DreamAssemblerXXL](https://github.com/GTNewHorizons/DreamAssemblerXXL/tree/master/releases/manifests) 读取整合包清单，支持旧版 `github_mods` / `external_mods` 以及 schema 2 的 `mods.*.version_tag`。可将解析后的版本表与模组源码一同提交。
+为 GTNH 附属模组管理依赖版本的 Gradle 插件。默认从 [DreamAssemblerXXL](https://github.com/GTNewHorizons/DreamAssemblerXXL/tree/master/releases/manifests) 读取整合包清单，支持旧版 `github_mods` / `external_mods` 以及 schema 2 的 `mods.*.version_tag`。下载缓存和导出的版本表都放在根项目的 `build/messcollection/`。
 
 ## 使用 GitHub Release
 
@@ -34,7 +34,7 @@ pluginManagement {
 
 ```kotlin
 plugins {
-    id("com.messthings.messcollection") version "1.0.0"
+    id("com.messthings.messcollection") version "1.0.1"
 }
 ```
 
@@ -80,7 +80,7 @@ messCollection.gtnhVersion=2.9.0
 
 ### 从 Elytra 或 MessTech 的本地表迁移
 
-- 保留 `gradle/gtnh/2.9.0.properties`。已有的版本表会优先使用。
+- 从 v1.0.1 开始，插件不再读写 `gradle/gtnh/` 和 `.gradle/messcollection/`。升级后首次联网构建会重新下载清单。需要保留自定义版本时，先备份旧表，再把副本放到 `build/messcollection/2.9.0.properties`。
 - `elytraModpackVersion` 与 `messCollection` 指向同一扩展，兼容 `gtnhVersion`、`manifestNoCache`、`attachManifestVersionToJar`、`gtnh`、`gtnhdev` 和下标查询。旧的 `elytra.manifest.version` 可作为版本属性后备。不要在同一个项目里同时应用两个插件。
 - 原来手写读取 properties 的项目可以删除那段读取逻辑，在 Groovy 的 `dependencies.gradle` 中保留已有的依赖声明和以下辅助函数。
 
@@ -107,7 +107,7 @@ dependencies {
 
 ## 固定与更新版本
 
-在消费项目根目录执行以下命令。第一次在线生成版本表后，检查差异并把它和项目源码一起纳入版本控制。
+普通构建会自动缓存 JSON。需要导出版本表时，在消费项目根目录执行以下命令。请将 `/build/` 加入 `.gitignore`，无需提交生成文件。
 
 ```powershell
 .\gradlew.bat updateGtnhLock
@@ -117,19 +117,19 @@ dependencies {
 准备切换整合包时，可以先导出指定版本的表，再更改项目版本。下面以 2.9.0 为例。
 
 ```powershell
-.\gradlew.bat updateGtnhLock -PmessCollection.updateVersion=2.9.0
+.\gradlew.bat updateGtnhLock "-PmessCollection.updateVersion=2.9.0"
 ```
 
 | 来源 | 规则 |
 | --- | --- |
-| `gradle/gtnh/<版本>.properties` | 正常构建的最高优先级，UTF-8、按键排序、无时间戳。只有显式更新任务会写入 |
-| `.gradle/messcollection/<版本>.json` | 项目根目录的原始下载缓存。缓存损坏时在线重取，离线报错 |
+| `build/messcollection/<版本>.properties` | 正常构建的最高优先级，UTF-8、按键排序、无时间戳。只有显式更新任务会写入 |
+| `build/messcollection/<版本>.json` | 项目根目录的原始下载缓存。缓存损坏时在线重取，离线报错 |
 | 官方清单或镜像 | 无锁定表且需要下载时使用。可用 `messCollection.baseUrl` 指向存放 `<版本>.json` 的 HTTP(S) 目录 |
 
 - `--offline` 禁止插件发出 HTTP 请求。离线执行更新任务会从有效 JSON 缓存重新导出版本表，缓存缺失则失败。Gradle 自身、插件及模组依赖仍需提前缓存。
 - `manifestNoCache = true` 使在线配置跳过 JSON 缓存，保留锁定表优先级。`daily`、`nightly`、`experimental` 无锁时也会在重新配置时刷新。Gradle 复用配置缓存时不会重复执行配置，强制更新请用 `updateGtnhLock`。
 - 下载失败、版本错配、未知格式或空模组列表均会报错。写入前先校验，用同目录临时文件替换，文件系统支持时采用原子移动。
-- 锁定表损坏且项目在配置时已经查询依赖时，先从版本控制恢复，或把损坏的表移到别处再重新导出。插件不会自动丢弃项目手工固定的版本。
+- 默认的 `clean` 会删除 JSON 和版本表。清理后首次查询需要联网或手动恢复文件。若版本表有手工改动，清理前请另行备份。损坏的版本表需要移走后再重新导出。
 
 ## 可选的 Settings 版本目录
 
@@ -157,7 +157,7 @@ messCollection.catalog("pack", "2.9.0", mapOf(
 ```
 
 - `build/libs/` 包含插件 JAR 和源码包。
-- `build/distributions/MessCollection-1.0.0-repository.zip` 包含本地 Maven 仓库、两套插件标记和本文档。解压到消费项目旁边的 `MessCollection-dist`，将 `includeBuild` 替换为下方仓库配置。保留 Maven Central 以解析 Gson 等依赖。
+- `build/distributions/MessCollection-1.0.1-repository.zip` 包含本地 Maven 仓库、两套插件标记和本文档。解压到消费项目旁边的 `MessCollection-dist`，将 `includeBuild` 替换为下方仓库配置。保留 Maven Central 以解析 Gson 等依赖。
 
 ```kotlin
 pluginManagement {
@@ -173,8 +173,8 @@ pluginManagement {
 
 | 接入方式 | `settings.gradle.kts` 的 plugins 块 | `build.gradle.kts` 的 plugins 块 |
 | --- | --- | --- |
-| 仅项目插件 | 无需声明插件 | `id("com.messthings.messcollection") version "1.0.0"` |
-| 同时使用两个插件 | `id("com.messthings.messcollection.settings") version "1.0.0"` | `id("com.messthings.messcollection")` |
+| 仅项目插件 | 无需声明插件 | `id("com.messthings.messcollection") version "1.0.1"` |
+| 同时使用两个插件 | `id("com.messthings.messcollection.settings") version "1.0.1"` | `id("com.messthings.messcollection")` |
 
 如果两个地方都声明版本，Gradle 可能提示插件已加载且版本未知。使用源码 `includeBuild` 时两处都省略版本号。
 

@@ -29,8 +29,9 @@ final class ManifestStore {
         this.version = version;
         this.baseUrl = baseUrl.replaceFirst("/+$", "");
         this.offline = offline;
-        this.lock = root.resolve("gradle/gtnh/" + version + ".properties");
-        this.cache = root.resolve(".gradle/messcollection/" + version + ".json");
+        Path directory = root.resolve("build/messcollection");
+        this.lock = directory.resolve(version + ".properties");
+        this.cache = directory.resolve(version + ".json");
     }
 
     Versions resolve(boolean refresh) {
@@ -55,8 +56,8 @@ final class ManifestStore {
                 }
             }
             if (offline) {
-                throw new GradleException("Offline: no GTNH " + version + " manifest. Supply " + lock
-                        + " or run updateGtnhLock online first.");
+                throw new GradleException("Offline: no GTNH " + version + " manifest. Run an online build to populate "
+                        + cache + " or supply " + lock + ".");
             }
         }
 

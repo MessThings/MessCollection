@@ -23,7 +23,7 @@ public class PluginTest {
     }
 
     @Test public void catalogGroovyMigrationAndJarSuffix() throws IOException {
-        file("gradle/gtnh/2.9.0.properties", "gt5-unofficial=5.09.54.265\n");
+        file("build/messcollection/2.9.0.properties", "gt5-unofficial=5.09.54.265\n");
         file("settings.gradle", """
                 plugins { id 'com.messthings.messcollection.settings' }
                 rootProject.name = 'example'
@@ -61,20 +61,25 @@ public class PluginTest {
         runner.build();
         assertTrue(Files.exists(temp.getRoot().toPath().resolve("build/libs/example-1.2+2.9.0.jar")));
         assertTrue(runner.build().getOutput().contains("Reusing configuration cache"));
-        file("gradle/gtnh/2.9.0.properties", "gt5-unofficial=changed\n");
+        file("build/messcollection/2.9.0.properties", "gt5-unofficial=changed\n");
         assertTrue(runner.buildAndFail().getOutput().contains("changed"));
     }
 
     @Test public void updateDifferentVersionFromOfflineCache() throws IOException {
         file("settings.gradle", "rootProject.name = 'lock-test'");
         file("build.gradle", """
-                plugins { id 'com.messthings.messcollection' }
+                plugins { id 'base'; id 'com.messthings.messcollection' }
                 messCollection { gtnhVersion = '2.8.4' }
                 """);
-        file(".gradle/messcollection/2.9.0.json", """
+        file("build/messcollection/2.9.0.json", """
                 {"version":"2.9.0","schema_version":2,"mods":{"abc":{"version_tag":"42"}}}
                 """);
         runner("--offline", "--configuration-cache", "-PmessCollection.updateVersion=2.9.0", "updateGtnhLock").build();
-        assertEquals("abc=42\n", Files.readString(temp.getRoot().toPath().resolve("gradle/gtnh/2.9.0.properties")));
+        assertEquals("abc=42\n", Files.readString(temp.getRoot().toPath().resolve("build/messcollection/2.9.0.properties")));
+        Path root = temp.getRoot().toPath();
+        assertFalse(Files.exists(root.resolve("gradle/gtnh")));
+        assertFalse(Files.exists(root.resolve(".gradle/messcollection")));
+        runner("--offline", "clean").build();
+        assertFalse(Files.exists(root.resolve("build/messcollection")));
     }
 }
